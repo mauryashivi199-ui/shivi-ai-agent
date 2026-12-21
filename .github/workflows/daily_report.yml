@@ -1,0 +1,111 @@
+name: SHIVI AI Daily Long-Form Report (6:00 AM IST)
+
+on:
+  schedule:
+    # 00:30 UTC == 06:00 AM IST (Asia/Kolkata = UTC+05:30)
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force re-run even if today's email was already sent"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      dry_run:
+        description: "Generate HTML preview without sending email"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shivi-ai-daily-report
+  cancel-in-progress: false
+
+jobs:
+  run-shivi-ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Run SHIVI AI daily long-form pipeline
+        env:
+          AGENT_NAME: SHIVI AI
+          OWNER_NAME: Shivangi
+          YOUTUBE_CHANNEL_URL: https://www.youtube.com/@shiviverse-r6o
+          CONTENT_FORMAT_FOCUS: long_form_only
+          MIN_RESEARCH_DURATION_SECONDS: "240"
+          TARGET_SCRIPT_MIN_MINUTES: "8"
+          TARGET_SCRIPT_MAX_MINUTES: "15"
+          TOP_VIDEO_IDEAS_COUNT: "3"
+          TARGET_REGION: IN
+          CONTENT_LANGUAGE: Hindi and Hinglish
+          RESEARCH_WINDOW_HOURS: "48"
+          TIMEZONE: Asia/Kolkata
+          REPORT_TIME_IST: "06:00"
+          AI_PROVIDER: gemini
+          GEMINI_MODEL: gemini-2.5-flash
+          YOUTUBE_DAILY_QUOTA_BUDGET: "2500"
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+        run: |
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            python -m src.main --force
+          else
+            python -m src.main
+          fi
+
+      - name: Upload HTML report preview artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shivi-ai-report-${{ github.run_id }}
+          path: |
+            reports/*.html
+            logs/*.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Persist SQLite research memory
+        if: always()
+        run: |
+          if [ -f data/shivi_memory.db ]; then
+            git config user.name "shivi-ai-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add data/shivi_memory.db
+            if ! git diff --cached --quiet; then
+              git commit -m "chore(memory): update SQLite research DB [skip ci]"
+              git push
+            else
+              echo "No SQLite memory changes to commit."
+            fi
+          fi

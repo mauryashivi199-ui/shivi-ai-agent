@@ -1,0 +1,7 @@
+# SHIVI AI — Minimal, Free, Zero-Bloat Dependencies
+requests>=2.31.0,<3.0.0
+python-dotenv>=1.0.0,<2.0.0
+tzdata>=2024.1
+
+# Optional dev / testing dependency
+# (Tests also run with built-in unittest, so pytest is optional.)

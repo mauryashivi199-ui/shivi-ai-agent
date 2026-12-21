@@ -1,0 +1,32 @@
+# Secrets & local configuration (NEVER commit!)
+.env
+.env.local
+*.pem
+*.key
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Runtime outputs
+logs/
+*.log
+reports/
+*.html
+
+# SQLite temporary files (keep shivi_memory.db tracked ONLY in a private repo)
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+
+# Local scratch / IDE files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
